@@ -16,14 +16,21 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final DashboardService _service = DashboardService();
-  static const Color _backgroundColor = Color(0xFF111111);
-  static const Color _cardColor = Color(0xFF151515);
-  static const Color _borderColor = Color(0xFF292929);
-  static const Color _accentColor = Color(0xFFFF9800);
+
+  static const Color _bg = Color(0xFF0F0F10);
+  static const Color _card = Color(0xFF171718);
+  static const Color _cardAlt = Color(0xFF1C1C1E);
+  static const Color _border = Color(0xFF2A2A2C);
+  static const Color _accent = Color(0xFFFF9800); // orange
+  static const Color _accentDeep = Color(0xFFF57C00);
+
+  static const Color _cUnder = Color(0xFF4DA3FF);
+  static const Color _cNormal = Color(0xFF4CAF50);
+  static const Color _cOver = _accent;
+  static const Color _cObese = Color(0xFFF0603A);
 
   UserProfile? _profile;
   List<WeightEntry> _weightHistory = [];
-
   bool _isLoading = true;
   String? _loadError;
 
@@ -42,29 +49,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         });
       }
 
-      // First load the user's profile
       final profile = await _service.getUserProfile();
 
-      // NEW USER:
-      // If profile doesn't exist, go to details screen.
       if (profile == null) {
         if (!mounted) return;
-
         setState(() {
           _profile = null;
           _weightHistory = [];
           _isLoading = false;
         });
-
         Navigator.of(context).pushReplacementNamed('/details');
-        return; // VERY IMPORTANT
+        return;
       }
 
-      // Existing user: now load weight history
       final history = await _service.getWeightHistory();
-
       if (!mounted) return;
-
       setState(() {
         _profile = profile;
         _weightHistory = history;
@@ -73,9 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (e, stackTrace) {
       debugPrint('Dashboard load error: $e');
       debugPrintStack(stackTrace: stackTrace);
-
       if (!mounted) return;
-
       setState(() {
         _isLoading = false;
         _loadError = 'Could not load your data. Please try again.';
@@ -83,154 +80,191 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // ---------------- DATA HELPERS ----------------
+
   double get _bmi {
     if (_profile == null) return 0;
-
-    if (_profile!.heightCm <= 0 || _profile!.weightKg <= 0) {
-      return 0;
-    }
-
-    final heightM = _profile!.heightCm / 100;
-
-    return _profile!.weightKg / (heightM * heightM);
+    if (_profile!.heightCm <= 0 || _profile!.weightKg <= 0) return 0;
+    final h = _profile!.heightCm / 100;
+    return _profile!.weightKg / (h * h);
   }
 
   String get _bmiCategory {
     if (_bmi == 0) return 'Not available';
-
     if (_bmi < 18.5) return 'Underweight';
     if (_bmi < 25) return 'Normal weight';
     if (_bmi < 30) return 'Overweight';
-
     return 'Obese';
   }
 
   Color get _bmiCategoryColor {
-    if (_bmi < 18.5) {
-      return Colors.blue;
-    }
-
-    if (_bmi < 25) {
-      return Colors.green;
-    }
-
-    if (_bmi < 30) {
-      return Colors.orange;
-    }
-
-    return Colors.red;
+    if (_bmi < 18.5) return _cUnder;
+    if (_bmi < 25) return _cNormal;
+    if (_bmi < 30) return _cOver;
+    return _cObese;
   }
 
-  Future<void> _refresh() async {
-    await _loadUserData();
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
   }
+
+  // healthy weight range for the user's height (BMI 18.5 - 24.9)
+  double get _healthyMinKg {
+    final h = _profile!.heightCm / 100;
+    return 18.5 * h * h;
+  }
+
+  double get _healthyMaxKg {
+    final h = _profile!.heightCm / 100;
+    return 24.9 * h * h;
+  }
+
+  Future<void> _refresh() => _loadUserData();
+
+  // staggered fade + slide-up entrance
+  Widget _reveal(int index, Widget child) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 450 + index * 90),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, c) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 18), child: c),
+      ),
+      child: child,
+    );
+  }
+
+  // ---------------- BUILD ----------------
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: _backgroundColor,
+        backgroundColor: _bg,
         body: Center(
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: _accentColor,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 2.5, color: _accent),
         ),
       );
     }
 
-    if (_profile == null) {
-      return Scaffold(
-        backgroundColor: _backgroundColor,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.error_outline_rounded,
-                  color: Colors.white54,
-                  size: 48,
-                ),
-
-                const SizedBox(height: 16),
-
-                Text(
-                  _loadError ?? "Couldn't load your profile.",
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                ElevatedButton(
-                  onPressed: _loadUserData,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _accentColor,
-                    foregroundColor: Colors.black,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    'Retry',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    if (_profile == null) return _buildErrorState();
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          color: _accentColor,
-          backgroundColor: _cardColor,
-
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
-
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 24),
-                _buildBmiCard(),
-                const SizedBox(height: 18),
-                _buildStats(),
-                const SizedBox(height: 28),
-                _buildSectionHeader(),
-                const SizedBox(height: 14),
-                _buildWeightHistoryCard(),
-                const SizedBox(height: 80),
-              ],
+      backgroundColor: _bg,
+      body: Stack(
+        children: [
+          Positioned(
+            top: -130,
+            right: -90,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    _accent.withValues(alpha: 0.18),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
             ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              color: _accent,
+              backgroundColor: _card,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _reveal(0, _buildHeader()),
+                    const SizedBox(height: 24),
+                    _reveal(1, _buildBmiCard()),
+                    const SizedBox(height: 14),
+                    _reveal(2, _buildStats()),
+                    const SizedBox(height: 14),
+                    _reveal(3, _buildHealthyRangeCard()),
+                    const SizedBox(height: 28),
+                    _reveal(4, _buildSectionHeader()),
+                    const SizedBox(height: 14),
+                    _reveal(5, _buildWeightHistoryCard()),
+                    const SizedBox(height: 80),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: _card,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _border),
+                ),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  color: Colors.white54,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                _loadError ?? "Couldn't load your profile.",
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(color: Colors.white70, fontSize: 14),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _loadUserData,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: Colors.black,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  'Retry',
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // ------------------------------------------------------------
-  // HEADER
-  // ------------------------------------------------------------
+  // ---------------- HEADER ----------------
 
   Widget _buildHeader() {
     return Row(
@@ -239,39 +273,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    'Welcome back',
-                    style: GoogleFonts.poppins(
-                      color: Colors.white54,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-
-                  const SizedBox(width: 6),
-
-                  const Text('👋', style: TextStyle(fontSize: 14)),
-                ],
+              Text(
+                _greeting,
+                style: GoogleFonts.poppins(
+                  color: Colors.white54,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-
-              const SizedBox(height: 3),
-
+              const SizedBox(height: 2),
               Text(
                 _profile!.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.poppins(
                   color: Colors.white,
-                  fontSize: 23,
+                  fontSize: 25,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.6,
                 ),
               ),
-
               const SizedBox(height: 2),
-
               Text(
                 'Let’s check your health today',
                 style: GoogleFonts.poppins(
@@ -282,91 +304,110 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-
         const SizedBox(width: 12),
-
         GestureDetector(
           onTap: _showProfileSwitcher,
-
-          child: Container(
-            width: 52,
-            height: 52,
-
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _accentColor,
-
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
-                width: 2,
-              ),
-
-              boxShadow: [
-                BoxShadow(
-                  color: _accentColor.withValues(alpha: 0.20),
-                  blurRadius: 16,
-                  spreadRadius: 1,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_accent, _accentDeep],
+                  ),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    width: 2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _accent.withValues(alpha: 0.32),
+                      blurRadius: 20,
+                      spreadRadius: 1,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-
-            child: Center(
-              child: Text(
-                _profile!.initials,
-                style: GoogleFonts.poppins(
-                  color: Colors.black,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                child: Center(
+                  child: Text(
+                    _profile!.initials,
+                    style: GoogleFonts.poppins(
+                      color: Colors.black,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: _cardAlt,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _bg, width: 2),
+                  ),
+                  child: const Icon(
+                    Icons.unfold_more_rounded,
+                    size: 12,
+                    color: Colors.white70,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  // ------------------------------------------------------------
-  // BMI CARD
-  // ------------------------------------------------------------
+  // ---------------- BMI CARD ----------------
 
   Widget _buildBmiCard() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       decoration: BoxDecoration(
-        color: _cardColor,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: _borderColor, width: 1),
+        border: Border.all(color: _border),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_cardAlt, _card],
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 25,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
-
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: _accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: _accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-
                 child: const Icon(
                   Icons.monitor_heart_outlined,
-                  color: _accentColor,
-                  size: 21,
+                  color: _accent,
+                  size: 22,
                 ),
               ),
-
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -378,7 +419,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                   Text(
                     'Body Mass Index',
                     style: GoogleFonts.poppins(
@@ -388,68 +428,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
-
               const Spacer(),
-
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-
-                decoration: BoxDecoration(
-                  color: _bmiCategoryColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: _bmiCategoryColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-
-                    const SizedBox(width: 6),
-
-                    Text(
-                      _bmiCategory,
-                      style: GoogleFonts.poppins(
-                        color: _bmiCategoryColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _buildCategoryPill(),
             ],
           ),
-
           const SizedBox(height: 10),
           SizedBox(height: 185, child: BmiGauge(bmi: _bmi)),
           const SizedBox(height: 4),
-          Text(
-            _bmi.toStringAsFixed(1),
-            style: GoogleFonts.poppins(
-              color: Colors.white,
-              fontSize: 38,
-              fontWeight: FontWeight.w700,
-              height: 1,
+          // number counts up when the card appears
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: _bmi),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => Text(
+              v.toStringAsFixed(1),
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 42,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
             ),
           ),
-
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
             'Current BMI',
             style: GoogleFonts.poppins(
               color: Colors.white38,
               fontSize: 11,
-              fontWeight: FontWeight(600),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _buildScaleBar(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryPill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: _bmiCategoryColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _bmiCategoryColor.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: _bmiCategoryColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            _bmiCategory,
+            style: GoogleFonts.poppins(
+              color: _bmiCategoryColor,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -457,12 +499,93 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // segmented scale: 15 -> 40, with a marker at the current BMI
+  Widget _buildScaleBar() {
+    final t = ((_bmi - 15) / 25).clamp(0.0, 1.0);
+
+    Widget seg(Color c, int flex, {bool first = false, bool last = false}) {
+      return Expanded(
+        flex: flex,
+        child: Container(
+          height: 8,
+          margin: EdgeInsets.only(left: first ? 0 : 2),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.horizontal(
+              left: Radius.circular(first ? 8 : 2),
+              right: Radius.circular(last ? 8 : 2),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget label(String text) => Text(
+      text,
+      style: GoogleFonts.poppins(color: Colors.white38, fontSize: 9.5),
+    );
+
+    return Column(
+      children: [
+        LayoutBuilder(
+          builder: (context, c) {
+            return SizedBox(
+              height: 18,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Row(
+                    children: [
+                      seg(_cUnder, 35, first: true),
+                      seg(_cNormal, 65),
+                      seg(_cOver, 50),
+                      seg(_cObese, 100, last: true),
+                    ],
+                  ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: t),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => Positioned(
+                      left: (c.maxWidth - 14) * v,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: _bg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            label('Under'),
+            label('Normal'),
+            label('Over'),
+            label('Obese'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------- STATS ----------------
+
   Widget _buildStats() {
     return Row(
       children: [
         Expanded(
           child: StatCard(
-            label: "Weight",
+            label: 'Weight',
             value: '${_profile!.weightKg.toStringAsFixed(1)} kg',
             icon: Icons.monitor_weight_outlined,
           ),
@@ -470,7 +593,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: StatCard(
-            label: "Height",
+            label: 'Height',
             value: '${_profile!.heightCm.toStringAsFixed(0)} cm',
             icon: Icons.height_rounded,
           ),
@@ -479,6 +602,92 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // ---------------- HEALTHY RANGE ----------------
+
+  Widget _buildHealthyRangeCard() {
+    if (_bmi == 0) return const SizedBox.shrink();
+
+    final w = _profile!.weightKg;
+    final lo = _healthyMinKg;
+    final hi = _healthyMaxKg;
+
+    String message;
+    IconData icon;
+    Color color;
+
+    if (w < lo) {
+      message = '${(lo - w).toStringAsFixed(1)} kg below your healthy range';
+      icon = Icons.trending_up_rounded;
+      color = _cUnder;
+    } else if (w > hi) {
+      message = '${(w - hi).toStringAsFixed(1)} kg above your healthy range';
+      icon = Icons.trending_down_rounded;
+      color = _cOver;
+    } else {
+      message = 'You’re within your healthy range';
+      icon = Icons.check_circle_outline_rounded;
+      color = _cNormal;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Healthy range for your height',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white54,
+                    fontSize: 10.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${lo.toStringAsFixed(1)} – ${hi.toStringAsFixed(1)} kg',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: GoogleFonts.poppins(
+                    color: color,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- WEIGHT HISTORY ----------------
+
   Widget _buildSectionHeader() {
     return Row(
       children: [
@@ -486,7 +695,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           width: 4,
           height: 22,
           decoration: BoxDecoration(
-            color: _accentColor,
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [_accent, _accentDeep],
+            ),
             borderRadius: BorderRadius.circular(10),
           ),
         ),
@@ -499,12 +712,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-
         const Spacer(),
-
-        Text(
-          '${_weightHistory.length} entries',
-          style: GoogleFonts.poppins(color: Colors.white38, fontSize: 10.5),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '${_weightHistory.length} entries',
+            style: GoogleFonts.poppins(color: Colors.white54, fontSize: 10.5),
+          ),
         ),
       ],
     );
@@ -515,47 +733,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: _card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _borderColor),
+        border: Border.all(color: _border),
       ),
-
       child: _weightHistory.isEmpty
           ? SizedBox(
-              height: 180,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.show_chart_rounded,
-                      color: Colors.white24,
-                      size: 40,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'No weight history yet',
-                      style: GoogleFonts.poppins(
-                        color: Colors.white54,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Add your weight to start tracking',
-                      style: GoogleFonts.poppins(
-                        color: Colors.white24,
-                        fontSize: 10.5,
-                      ),
-                    ),
-                  ],
+        height: 180,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: _accent.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.show_chart_rounded,
+                  color: _accent,
+                  size: 28,
                 ),
               ),
-            )
+              const SizedBox(height: 12),
+              Text(
+                'No weight history yet',
+                style: GoogleFonts.poppins(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Add your weight to start tracking',
+                style: GoogleFonts.poppins(
+                  color: Colors.white30,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      )
           : WeightHistoryChart(entries: _weightHistory),
     );
   }
+
+  // ---------------- PROFILE SHEET ----------------
 
   void _showProfileSwitcher() {
     showModalBottomSheet(
@@ -565,7 +792,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFF151515),
+            color: _card,
             borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           ),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -583,7 +810,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 22),
               Text(
                 'Profile',
@@ -593,29 +819,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Text(
                 'Manage your health profile',
                 style: GoogleFonts.poppins(color: Colors.white38, fontSize: 11),
               ),
-
               const SizedBox(height: 20),
-
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: _accent.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.06),
-                  ),
+                  border: Border.all(color: _accent.withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 23,
-                      backgroundColor: _accentColor,
+                      backgroundColor: _accent,
                       child: Text(
                         _profile!.initials,
                         style: GoogleFonts.poppins(
@@ -624,7 +845,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(width: 13),
                     Expanded(
                       child: Column(
@@ -638,7 +858,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-
                           Text(
                             'Current profile',
                             style: GoogleFonts.poppins(
@@ -649,34 +868,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ],
                       ),
                     ),
-
                     const Icon(
                       Icons.check_circle_rounded,
-                      color: Colors.green,
+                      color: _cNormal,
                       size: 22,
                     ),
                   ],
                 ),
               ),
-
               const SizedBox(height: 12),
-
               InkWell(
                 borderRadius: BorderRadius.circular(18),
-
                 onTap: () {
                   Navigator.pop(context);
-
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       backgroundColor: const Color(0xFF222222),
-
                       behavior: SnackBarBehavior.floating,
-
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-
                       content: Text(
                         'No other profile available.',
                         style: GoogleFonts.poppins(
@@ -687,37 +898,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   );
                 },
-
                 child: Container(
                   padding: const EdgeInsets.all(14),
-
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: Colors.white.withValues(alpha: 0.08),
                     ),
                   ),
-
                   child: Row(
                     children: [
                       Container(
                         width: 42,
                         height: 42,
-
                         decoration: BoxDecoration(
-                          color: _accentColor.withValues(alpha: 0.12),
+                          color: _accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(13),
                         ),
-
                         child: const Icon(
                           Icons.person_add_alt_1_rounded,
-                          color: _accentColor,
+                          color: _accent,
                           size: 20,
                         ),
                       ),
-
                       const SizedBox(width: 13),
-
                       Expanded(
                         child: Text(
                           'Add New Profile',
@@ -728,7 +932,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                       ),
-
                       const Icon(
                         Icons.chevron_right_rounded,
                         color: Colors.white38,
