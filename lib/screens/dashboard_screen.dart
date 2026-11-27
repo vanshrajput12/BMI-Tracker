@@ -1,6 +1,5 @@
 import 'package:bmi_project/models/user_profile_model.dart';
 import 'package:bmi_project/services/dashboard_service.dart';
-import 'package:bmi_project/ui_helper/statCard_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/weight_entry_model.dart';
@@ -97,6 +96,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return 'Obese';
   }
 
+  String get _bmiSummary {
+    if (_bmi == 0) return 'Add your height and weight to see your BMI.';
+    if (_bmi < 18.5) return 'Your weight is below the healthy range for your height.';
+    if (_bmi < 25) return 'Your weight is in a healthy range for your height.';
+    if (_bmi < 30) return 'Your weight is slightly above the healthy range.';
+    return 'Your weight is well above the healthy range.';
+  }
+
   Color get _bmiCategoryColor {
     if (_bmi < 18.5) return _cUnder;
     if (_bmi < 25) return _cNormal;
@@ -111,7 +118,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return 'Good evening';
   }
 
-  // healthy weight range for the user's height (BMI 18.5 - 24.9)
   double get _healthyMinKg {
     final h = _profile!.heightCm / 100;
     return 18.5 * h * h;
@@ -124,7 +130,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _refresh() => _loadUserData();
 
-  // staggered fade + slide-up entrance
+  // ---------------- QUICK ACTION CALLBACKS ----------------
+  // TODO: connect these to your own screens / routes.
+
+  void _onLogWeight() {}
+  void _onInsights() {}
+  void _onGoal() {}
+  void _onNotifications() {}
+
   Widget _reveal(int index, Widget child) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -191,12 +204,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     _reveal(1, _buildBmiCard()),
                     const SizedBox(height: 14),
                     _reveal(2, _buildStats()),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     _reveal(3, _buildHealthyRangeCard()),
-                    const SizedBox(height: 28),
-                    _reveal(4, _buildSectionHeader()),
                     const SizedBox(height: 14),
-                    _reveal(5, _buildWeightHistoryCard()),
+                    _reveal(4, _buildQuickActions()),
+                    const SizedBox(height: 28),
+                    _reveal(5, _buildSectionHeader()),
+                    const SizedBox(height: 14),
+                    _reveal(6, _buildWeightHistoryCard()),
                     const SizedBox(height: 80),
                   ],
                 ),
@@ -244,10 +259,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   backgroundColor: _accent,
                   foregroundColor: Colors.black,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 12,
-                  ),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -304,15 +317,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
+        // notification bell
+        GestureDetector(
+          onTap: _onNotifications,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: _card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Icon(
+                  Icons.notifications_none_rounded,
+                  color: Colors.white70,
+                  size: 22,
+                ),
+                Positioned(
+                  top: 9,
+                  right: 10,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: _accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _card, width: 2),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
         GestureDetector(
           onTap: _showProfileSwitcher,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: const LinearGradient(
@@ -373,7 +423,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildBmiCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: _border),
@@ -435,7 +485,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 10),
           SizedBox(height: 185, child: BmiGauge(bmi: _bmi)),
           const SizedBox(height: 4),
-          // number counts up when the card appears
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: _bmi),
             duration: const Duration(milliseconds: 900),
@@ -459,8 +508,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           _buildScaleBar(),
+          const SizedBox(height: 14),
+          Text(
+            _bmiSummary,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.poppins(
+              color: Colors.white54,
+              fontSize: 11.5,
+              height: 1.5,
+            ),
+          ),
         ],
       ),
     );
@@ -499,7 +558,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // segmented scale: 15 -> 40, with a marker at the current BMI
   Widget _buildScaleBar() {
     final t = ((_bmi - 15) / 25).clamp(0.0, 1.0);
 
@@ -584,18 +642,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Row(
       children: [
         Expanded(
-          child: StatCard(
-            label: 'Weight',
-            value: '${_profile!.weightKg.toStringAsFixed(1)} kg',
+          child: _StatTile(
             icon: Icons.monitor_weight_outlined,
+            label: 'Weight',
+            value: _profile!.weightKg.toStringAsFixed(1),
+            unit: 'kg',
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: StatCard(
-            label: 'Height',
-            value: '${_profile!.heightCm.toStringAsFixed(0)} cm',
+          child: _StatTile(
             icon: Icons.height_rounded,
+            label: 'Height',
+            value: _profile!.heightCm.toStringAsFixed(0),
+            unit: 'cm',
           ),
         ),
       ],
@@ -611,78 +671,171 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final lo = _healthyMinKg;
     final hi = _healthyMaxKg;
 
-    String message;
-    IconData icon;
+    String status;
     Color color;
-
     if (w < lo) {
-      message = '${(lo - w).toStringAsFixed(1)} kg below your healthy range';
-      icon = Icons.trending_up_rounded;
+      status = '${(lo - w).toStringAsFixed(1)} kg below';
       color = _cUnder;
     } else if (w > hi) {
-      message = '${(w - hi).toStringAsFixed(1)} kg above your healthy range';
-      icon = Icons.trending_down_rounded;
+      status = '${(w - hi).toStringAsFixed(1)} kg above';
       color = _cOver;
     } else {
-      message = 'You’re within your healthy range';
-      icon = Icons.check_circle_outline_rounded;
+      status = 'In range';
       color = _cNormal;
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                   'Healthy range for your height',
                   style: GoogleFonts.poppins(
                     color: Colors.white54,
-                    fontSize: 10.5,
+                    fontSize: 11,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${lo.toStringAsFixed(1)} – ${hi.toStringAsFixed(1)} kg',
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+              ),
+              Text(
+                status,
+                style: GoogleFonts.poppins(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  message,
-                  style: GoogleFonts.poppins(
-                    color: color,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${lo.toStringAsFixed(1)} – ${hi.toStringAsFixed(1)} kg',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 14),
+          _buildRangeBar(w, lo, hi),
         ],
       ),
+    );
+  }
+
+  Widget _buildRangeBar(double w, double lo, double hi) {
+    final min = lo - 10;
+    final max = hi + 10;
+    final span = max - min;
+    double f(double v) => ((v - min) / span).clamp(0.0, 1.0);
+
+    return Column(
+      children: [
+        LayoutBuilder(
+          builder: (context, c) {
+            final width = c.maxWidth;
+            return SizedBox(
+              height: 18,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  Positioned(
+                    left: width * f(lo),
+                    width: width * (f(hi) - f(lo)),
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: _cNormal.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: f(w)),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => Positioned(
+                      left: (width - 14) * v,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: _bg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '${min.toStringAsFixed(1)} kg',
+              style: GoogleFonts.poppins(color: Colors.white30, fontSize: 10),
+            ),
+            Text(
+              '${max.toStringAsFixed(1)} kg',
+              style: GoogleFonts.poppins(color: Colors.white30, fontSize: 10),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------- QUICK ACTIONS ----------------
+
+  Widget _buildQuickActions() {
+    return Row(
+      children: [
+        Expanded(
+          child: _ActionTile(
+            icon: Icons.add_rounded,
+            label: 'Log weight',
+            primary: true,
+            onTap: _onLogWeight,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ActionTile(
+            icon: Icons.show_chart_rounded,
+            label: 'Insights',
+            onTap: _onInsights,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ActionTile(
+            icon: Icons.flag_outlined,
+            label: 'Goal',
+            onTap: _onGoal,
+          ),
+        ),
+      ],
     );
   }
 
@@ -944,6 +1097,135 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+// ======================================================
+// STAT TILE
+// ======================================================
+
+class _StatTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final String unit;
+
+  const _StatTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171718),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF2A2A2C)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF9800).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: const Color(0xFFFF9800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    color: Colors.white54,
+                    fontSize: 11,
+                  ),
+                ),
+                Text.rich(
+                  TextSpan(
+                    text: value,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: ' $unit',
+                        style: GoogleFonts.poppins(
+                          color: Colors.white38,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ======================================================
+// QUICK ACTION TILE
+// ======================================================
+
+class _ActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool primary;
+  final VoidCallback onTap;
+
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const accent = Color(0xFFFF9800);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        decoration: BoxDecoration(
+          color: primary ? accent : const Color(0xFF171718),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: primary ? accent : const Color(0xFF2A2A2C),
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 20, color: primary ? Colors.black : accent),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                color: primary ? Colors.black : Colors.white70,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
