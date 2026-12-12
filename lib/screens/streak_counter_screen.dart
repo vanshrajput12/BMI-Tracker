@@ -70,7 +70,7 @@ class StreakScreen extends StatelessWidget {
   }
 
   Widget _hero(BuildContext context) {
-    final remaining = (_goal - _steps).clamp(0, _goal);
+    final remaining = (_goal - _steps).clamp(0, _goal).toInt();
     final message = snapshot.goalHitToday
         ? 'You hit your ${formatSteps(_goal)} step goal today. Come back tomorrow to keep it burning.'
         : 'Walk ${formatSteps(remaining)} more steps today to ${_streak == 0 ? 'start' : 'keep'} your streak burning.';

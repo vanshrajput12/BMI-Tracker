@@ -274,7 +274,7 @@ class _StepCounterScreenState extends State<StepCounterScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "${formatSteps(_snap.steps.clamp(0, _snap.goal))} / ${formatSteps(_snap.goal)} steps",
+                        "${formatSteps(_snap.steps.clamp(0, _snap.goal).toInt())} / ${formatSteps(_snap.goal)} steps",
                         style: GoogleFonts.poppins(
                           color: Colors.white60,
                           fontSize: 12,
