@@ -1,43 +1,27 @@
+import 'package:bmi_project/services/step_tracker_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class StreakScreen extends StatelessWidget {
-  final int streak; // from _streakService.getStreak() / updateStreak()
-  final int steps; // today's steps
-  final int goal; // daily goal (10,000)
+  final StepSnapshot snapshot;
 
-  const StreakScreen({
-    super.key,
-    required this.streak,
-    required this.steps,
-    this.goal = 10000,
-  });
+  const StreakScreen({super.key, required this.snapshot});
 
   static const _bg = Color(0xFF111111);
   static const _card = Color(0xFF151515);
   static const _orange = Color(0xFFE8590C);
-  static const _gold = Color(0xFFF0C27B);
+  static const _softOrange = Color(0xFFFFA566);
   static const _cream = Color(0xFFEFE5D6);
 
-  bool get _goalHitToday => steps >= goal;
-
-  /// A streak is consecutive days, so the active days are simply the last
-  /// `streak` days ending today (if goal hit) or yesterday (if not yet).
-  Set<DateTime> get _activeDays {
-    final now = DateTime.now();
-    final end = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(Duration(days: _goalHitToday ? 0 : 1));
-    return {for (var i = 0; i < streak; i++) end.subtract(Duration(days: i))};
-  }
+  int get _streak => snapshot.streak;
+  int get _goal => snapshot.goal;
+  int get _steps => snapshot.steps;
 
   int get _nextMilestone {
-    for (final m in [3, 7, 14, 30, 60, 100]) {
-      if (m > streak) return m;
+    for (final m in const [3, 7, 14, 30, 60, 100, 200, 365]) {
+      if (m > _streak) return m;
     }
-    return streak + 10;
+    return _streak + 100;
   }
 
   String get _badgeName {
@@ -50,6 +34,10 @@ class StreakScreen extends StatelessWidget {
         return 'Fortnight Fighter';
       case 30:
         return 'Monthly Master';
+      case 60:
+        return 'Iron Legs';
+      case 100:
+        return 'Century Club';
       default:
         return 'Streak Legend';
     }
@@ -59,74 +47,100 @@ class StreakScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
-      body: Column(
-        children: [
-          _hero(context),
-          const SizedBox(height: 16),
-          _weekRow(),
-          const SizedBox(height: 28),
-          _badgeCard(),
-          const Spacer(),
-          _cta(context),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: _hero(context)),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              children: [
+                const SizedBox(height: 16),
+                _weekRow(),
+                const SizedBox(height: 28),
+                _badgeCard(),
+                const Spacer(),
+                const SizedBox(height: 24),
+                _cta(context),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _hero(BuildContext context) {
-    final remaining = (goal - steps).clamp(0, goal);
-    final message = _goalHitToday
-        ? 'You hit your $goal step goal today. Come back tomorrow to keep it burning.'
-        : 'Walk $remaining more steps today to ${streak == 0 ? 'start' : 'keep'} your streak burning.';
+    final remaining = (_goal - _steps).clamp(0, _goal);
+    final message = snapshot.goalHitToday
+        ? 'You hit your ${formatSteps(_goal)} step goal today. Come back tomorrow to keep it burning.'
+        : 'Walk ${formatSteps(remaining)} more steps today to ${_streak == 0 ? 'start' : 'keep'} your streak burning.';
+
+    final label = _streak == 0
+        ? 'No streak yet'
+        : '${_streak == 1 ? 'day' : 'days'} of walking, unbroken';
 
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        24,
-        MediaQuery.of(context).padding.top + 16,
-        24,
+        12,
+        MediaQuery.of(context).padding.top + 8,
+        12,
         32,
       ),
       decoration: const BoxDecoration(
         gradient: RadialGradient(
           center: Alignment(0, -0.6),
           radius: 1.0,
-          colors: [Color(0xFF7A5128), Color(0xFF3A2216), Color(0xFF1F130D)],
+          colors: [Color(0xFF7A3A12), Color(0xFF3A1D0E), Color(0xFF1F110A)],
           stops: [0.0, 0.55, 1.0],
         ),
       ),
       child: Column(
         children: [
-          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 8),
           const Text('🔥', style: TextStyle(fontSize: 88)),
-          const SizedBox(height: 40),
-          Text(
-            '$streak',
-            style: GoogleFonts.poppins(
-              fontSize: 80,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFFF7EFE4),
-              height: 1.1,
+          const SizedBox(height: 24),
+          Semantics(
+            label: '$_streak day streak',
+            child: Text(
+              '$_streak',
+              style: GoogleFonts.poppins(
+                fontSize: 80,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFF7EFE4),
+                height: 1.1,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'days of walking, unbroken',
+            label,
             style: GoogleFonts.poppins(
               fontSize: 19,
               fontWeight: FontWeight.w600,
-              color: _gold,
+              color: _softOrange,
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              height: 1.5,
-              color: Colors.white.withValues(alpha: 0.65),
-              fontWeight: FontWeight.w500,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                height: 1.5,
+                color: Colors.white.withValues(alpha: 0.65),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -137,16 +151,17 @@ class StreakScreen extends StatelessWidget {
   Widget _weekRow() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: today.weekday - 1));
+    // DateTime(y, m, d + n) is DST-safe, unlike .add(Duration(days: n)).
+    final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1));
     const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    final active = _activeDays;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: List.generate(7, (i) {
-          final day = monday.add(Duration(days: i));
+          final day = DateTime(monday.year, monday.month, monday.day + i);
+          final done = snapshot.metDays.contains(StepTracker.keyOf(day));
           return Column(
             children: [
               Text(
@@ -158,7 +173,11 @@ class StreakScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              _dayCircle(done: active.contains(day), isToday: day == today),
+              _dayCircle(
+                done: done || (day == today && snapshot.goalHitToday),
+                isToday: day == today,
+                isFuture: day.isAfter(today),
+              ),
             ],
           );
         }),
@@ -166,7 +185,11 @@ class StreakScreen extends StatelessWidget {
     );
   }
 
-  Widget _dayCircle({required bool done, required bool isToday}) {
+  Widget _dayCircle({
+    required bool done,
+    required bool isToday,
+    required bool isFuture,
+  }) {
     const size = 44.0;
     if (done) {
       return Container(
@@ -187,13 +210,24 @@ class StreakScreen extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.5),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: isFuture ? 0.08 : 0.2),
+          width: 1.5,
+        ),
+      ),
+      // past day that was missed
+      child: isFuture
+          ? null
+          : Icon(
+        Icons.close_rounded,
+        size: 18,
+        color: Colors.white.withValues(alpha: 0.25),
       ),
     );
   }
 
   Widget _badgeCard() {
-    final remaining = _nextMilestone - streak;
+    final remaining = _nextMilestone - _streak;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(18),
@@ -248,6 +282,7 @@ class StreakScreen extends StatelessWidget {
 
   Widget _cta(BuildContext context) {
     return SafeArea(
+      top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: SizedBox(
